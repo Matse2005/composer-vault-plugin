@@ -1,0 +1,108 @@
+name: tests
+
+on:
+  workflow_call:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+  lint:
+    name: lint (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Check the syntax
+        run: find src -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  smoke:
+    name: smoke (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.5']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Install the plugin globally
+        run: |
+          composer global config repositories.plugin path "${GITHUB_WORKSPACE}"
+          composer global config allow-plugins.matsevh/composer-vault-plugin true
+          composer global require 'matsevh/composer-vault-plugin:*@dev' --no-interaction
+
+      - name: Check that the login command exists
+        run: composer list --raw | grep -q '^vault:login'
+
+      - name: Check that a project without a connection is left alone
+        run: |
+          mkdir -p "${RUNNER_TEMP}/plain"
+          cd "${RUNNER_TEMP}/plain"
+          echo '{}' > composer.json
+          composer install --no-interaction
+
+      - name: Check that an unreachable vault stops the command
+        run: |
+          mkdir -p "${RUNNER_TEMP}/connected"
+          cd "${RUNNER_TEMP}/connected"
+          echo '{}' > composer.json
+          export COMPOSER_VAULT_URL=http://127.0.0.1:9
+          export COMPOSER_VAULT_PROJECT=smoke
+          export COMPOSER_VAULT_TOKEN="cv_$(printf 'a%.0s' $(seq 40))"
+          if composer install --no-interaction; then
+            echo "Composer ran although the vault could not be reached." >&2
+            exit 1
+          fi
