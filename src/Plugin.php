@@ -27,6 +27,13 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
         'validate', 'vault:login',
     ];
 
+    /**
+     * Where the credentials of this run are kept in memory. Some commands, such as require, build a new Composer
+     * instance halfway and that instance starts without them, so they are applied again whenever the plugin is
+     * activated. Composer can load the plugin class twice, so a static property is not shared between the two.
+     */
+    private const MEMORY_KEY = 'composer-vault-credentials';
+
     private Composer $composer;
 
     private IOInterface $io;
@@ -35,6 +42,10 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
     {
         $this->composer = $composer;
         $this->io = $io;
+
+        if (isset($GLOBALS[self::MEMORY_KEY])) {
+            $this->apply($GLOBALS[self::MEMORY_KEY]);
+        }
     }
 
     public function deactivate(Composer $composer, IOInterface $io): void
@@ -83,13 +94,22 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
             return;
         }
 
+        $GLOBALS[self::MEMORY_KEY] = $credentials;
+        $this->apply($credentials);
+
+        $this->io->writeError(sprintf('<info>Composer Vault: loaded the credentials of %s</info>', $connection->project), true, IOInterface::VERBOSE);
+    }
+
+    /**
+     * @param  array<string, mixed>  $credentials
+     */
+    private function apply(array $credentials): void
+    {
         $config = $this->composer->getConfig();
         $config->merge(['config' => $credentials], 'composer-vault');
 
         if ($this->io instanceof BaseIO) {
             $this->io->loadConfiguration($config);
         }
-
-        $this->io->writeError(sprintf('<info>Composer Vault: loaded the credentials of %s</info>', $connection->project), true, IOInterface::VERBOSE);
     }
 }
