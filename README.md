@@ -1,4 +1,4 @@
-﻿# Composer Vault plugin
+# Composer Vault plugin
 
 A Composer plugin that loads the credentials of a project from Composer Vault while a command runs. You do not need an auth.json, not locally, not on a server and not in a release folder that gets replaced on every deployment.
 
@@ -33,7 +33,7 @@ The command shows an address and a code and opens your browser. Check that the c
 
 The session lasts a fixed number of days, 30 by default, and then you have to log in again. From 5 days before the end every command reminds you. When it has ended, the command stops and tells you to log in again. Without `--project` and `--url` the command reuses the values of the existing `vault.env`, so logging in again is `composer vault:login`.
 
-A session only returns the credentials that the vault marks as available on developer machines, and the vault refuses it from the production addresses of the project. You can log a session out in the vault at any time, or on the machine:
+A session returns all credentials of the project, and the vault refuses it from the production addresses of the project. You can log a session out in the vault at any time, or on the machine:
 
 ```
 composer vault:logout
