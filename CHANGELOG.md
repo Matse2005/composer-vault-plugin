@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
+### Changed
+
+- A login session returns all credentials of the project, not only the ones flagged for developer machines. This is the vault side, the plugin needed no code change. From this version on a caret constraint such as `^0.1` follows new releases.
+
 ## [0.0.3] - 2026-12-08
 
 ### Added
