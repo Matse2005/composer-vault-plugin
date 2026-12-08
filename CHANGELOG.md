@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- The plugin can be required in the project instead of globally. It declares `plugin-modifies-downloads`, so Composer installs and activates it before it downloads the other packages, and it loads the credentials just before the first download of such a run. A fresh clone with a private package installs in one run for a developer who is logged in.
+- `extra.composer-vault` in `composer.json` names the vault (`url` and `project`). `composer vault:login` uses it when it has no arguments and no `vault.env` yet, and a project that names a vault reminds a developer who is not logged in to run `composer vault:login`.
+
 ## [0.1.0] - 2026-12-08
 
 ### Changed

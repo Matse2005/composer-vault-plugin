@@ -52,8 +52,16 @@ final class LoginCommand extends BaseCommand
             $existing = Connection::readValues($existingFile);
         }
 
-        $url = (string) ($input->getOption('url') ?: ($existing['COMPOSER_VAULT_URL'] ?? ''));
-        $project = (string) ($input->getOption('project') ?: ($existing['COMPOSER_VAULT_PROJECT'] ?? ''));
+        $named = ProjectConfig::read($folder);
+
+        $url = (string) ($input->getOption('url') ?: ($existing['COMPOSER_VAULT_URL'] ?? $named['url'] ?? ''));
+        $project = (string) ($input->getOption('project') ?: ($existing['COMPOSER_VAULT_PROJECT'] ?? $named['project'] ?? ''));
+
+        if ($url === '' || $project === '') {
+            $io->writeError('<error>Pass --url and --project, or add them to the extra of composer.json: "composer-vault": {"url": "...", "project": "..."}.</error>');
+
+            return 1;
+        }
 
         try {
             $http = Factory::createHttpDownloader($io, Factory::createConfig($io));

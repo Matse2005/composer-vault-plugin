@@ -13,10 +13,15 @@ use Composer\Plugin\Capable;
 use Composer\Plugin\PluginEvents;
 use Composer\Plugin\PluginInterface;
 use Composer\Plugin\PreCommandRunEvent;
+use Composer\Plugin\PreFileDownloadEvent;
 
 /**
  * Loads the credentials of the project from the vault before a command runs, as if they were in an auth.json.
  * Nothing is written to disk: the credentials only live in the memory of the Composer process.
+ *
+ * Installed per project, the plugin is not there yet when the first install of a fresh clone starts. Composer installs
+ * plugins first and activates them before it downloads anything else, so the credentials are also loaded just before
+ * the first download of such a run.
  */
 final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
 {
@@ -37,9 +42,15 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
      */
     private const MEMORY_KEY = 'composer-vault-credentials';
 
+    /** Set once this run has settled the vault: the credentials are loaded, there is nothing to load, or the command skips the vault. */
+    private const SETTLED_KEY = 'composer-vault-settled';
+
     private Composer $composer;
 
     private IOInterface $io;
+
+    /** True while the vault is being called, because that call is a download itself. */
+    private bool $loading = false;
 
     public function activate(Composer $composer, IOInterface $io): void
     {
@@ -64,7 +75,10 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
      */
     public static function getSubscribedEvents(): array
     {
-        return [PluginEvents::PRE_COMMAND_RUN => 'loadCredentials'];
+        return [
+            PluginEvents::PRE_COMMAND_RUN => 'loadCredentials',
+            PluginEvents::PRE_FILE_DOWNLOAD => 'loadBeforeDownload',
+        ];
     }
 
     /**
@@ -82,12 +96,46 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
     public function loadCredentials(PreCommandRunEvent $event): void
     {
         if (in_array($event->getCommand(), self::WITHOUT_CREDENTIALS, true) || getenv('COMPOSER_VAULT_SKIP') !== false) {
+            $GLOBALS[self::SETTLED_KEY] = true;
+
             return;
         }
 
+        $this->loadOnce();
+    }
+
+    /**
+     * Covers the run in which this plugin was installed: its activation came after the command started, so no
+     * command event reached it. Every other run has settled the vault before the first download.
+     */
+    public function loadBeforeDownload(PreFileDownloadEvent $event): void
+    {
+        $this->loadOnce();
+    }
+
+    private function loadOnce(): void
+    {
+        if ($this->loading || ! empty($GLOBALS[self::SETTLED_KEY]) || getenv('COMPOSER_VAULT_SKIP') !== false) {
+            return;
+        }
+
+        $this->loading = true;
+
+        try {
+            $this->load();
+        } finally {
+            $this->loading = false;
+        }
+    }
+
+    private function load(): void
+    {
         $connection = Connection::discover((string) getcwd(), getenv());
 
         if ($connection === null) {
+            $GLOBALS[self::SETTLED_KEY] = true;
+            $this->remindToLogIn();
+
             return;
         }
 
@@ -113,6 +161,8 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
 
         $credentials = (new VaultClient($this->composer->getLoop()->getHttpDownloader()))->fetchAuth($connection);
 
+        $GLOBALS[self::SETTLED_KEY] = true;
+
         if ($credentials === []) {
             return;
         }
@@ -121,6 +171,24 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
         $this->apply($credentials);
 
         $this->io->writeError(sprintf('<info>Composer Vault: loaded the credentials of %s</info>', $connection->project), true, IOInterface::VERBOSE);
+    }
+
+    /**
+     * A project that names its vault but has no login on this machine would only fail later with a prompt for a
+     * username, so say what to do.
+     */
+    private function remindToLogIn(): void
+    {
+        $project = ProjectConfig::read((string) getcwd());
+
+        if ($project === null) {
+            return;
+        }
+
+        $this->io->writeError(sprintf(
+            '<warning>This project uses the vault of %s but you are not logged in. Log in with: composer vault:login</warning>',
+            $project['url'],
+        ));
     }
 
     /**

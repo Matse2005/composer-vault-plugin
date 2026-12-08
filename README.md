@@ -12,7 +12,29 @@ The credentials only live in the memory of the Composer process. The plugin neve
 
 ## Installation
 
-Install the plugin once per machine, globally:
+There are two ways. For a team, install it in the project. For one person on several projects, install it globally.
+
+### In the project (recommended for a team)
+
+```
+composer config allow-plugins.matsevh/composer-vault-plugin true
+composer require matsevh/composer-vault-plugin
+```
+
+Use `require`, not `require-dev`: a server that installs with `--no-dev` would not get the plugin. Commit `composer.json` and `composer.lock`, so everyone uses the same version. Name the vault in the `extra` of `composer.json`. It holds no secret, so it is safe to commit:
+
+```json
+"extra": {
+    "composer-vault": {
+        "url": "https://vault.example.com",
+        "project": "shop"
+    }
+}
+```
+
+A new developer clones the project and runs `composer install`. The plugin is installed before the other packages are downloaded, and it loads the credentials of the vault as soon as it is active, so the first install already works for a developer who is logged in. A developer who is not logged in sees a reminder to run `composer vault:login`, which needs no arguments because the vault is named in `composer.json`.
+
+### Globally
 
 ```
 composer global config allow-plugins.matsevh/composer-vault-plugin true

@@ -13,6 +13,7 @@
         }
     },
     "extra": {
-        "class": "ComposerVault\\Plugin\\Plugin"
+        "class": "ComposerVault\\Plugin\\Plugin",
+        "plugin-modifies-downloads": true
     }
 }
