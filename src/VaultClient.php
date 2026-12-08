@@ -26,7 +26,8 @@ final class VaultClient
             ]);
         } catch (TransportException $exception) {
             throw new VaultException(match ($exception->getStatusCode()) {
-                401, 403, 404 => sprintf('The vault refused the token for project %s. Check the token, the project and the allowed addresses.', $connection->project),
+                401, 404 => sprintf('The vault refused the token for project %s. Check the token and the project.', $connection->project),
+                403 => sprintf('The vault refused this address for project %s. A server token only works from its allowed addresses, and a local token never works from a production address.', $connection->project),
                 429 => 'The vault is limiting requests from this address. Try again in a minute.',
                 default => sprintf('Could not fetch the credentials of project %s from %s: %s', $connection->project, $connection->url, $exception->getMessage()),
             }, 0, $exception);
