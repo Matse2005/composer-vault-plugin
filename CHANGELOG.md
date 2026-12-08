@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-08
+
 ### Added
 
 - `composer vault:login` logs in with the browser (device authorization grant). It shows a code, opens the vault and waits until the developer approves it. The session ends after the number of days that the vault sets, and every command reminds the developer from 5 days before the end and stops with a clear message once it has ended.
