@@ -64,7 +64,7 @@ final class LoginCommand extends BaseCommand
         }
 
         try {
-            $http = Factory::createHttpDownloader($io, Factory::createConfig($io));
+            $http = VaultHttp::downloader(Factory::createConfig($io));
 
             $token = (string) getenv('COMPOSER_VAULT_TOKEN');
             $expiresAt = '';

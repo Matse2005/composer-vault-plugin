@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Fixed
+
+- A token that the vault refuses no longer ends in a Composer prompt for a username. Composer asks for a password when a server answers 401, which the vault never wants. The calls to the vault now use a client without a terminal, so the plugin shows its own message. The proxy and certificate settings of Composer still apply.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

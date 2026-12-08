@@ -159,7 +159,7 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
             ));
         }
 
-        $credentials = (new VaultClient($this->composer->getLoop()->getHttpDownloader()))->fetchAuth($connection);
+        $credentials = (new VaultClient(VaultHttp::downloader($this->composer->getConfig())))->fetchAuth($connection);
 
         $GLOBALS[self::SETTLED_KEY] = true;
 

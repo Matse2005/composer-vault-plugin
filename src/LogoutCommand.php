@@ -45,7 +45,7 @@ final class LogoutCommand extends BaseCommand
                 return 1;
             }
 
-            $http = Factory::createHttpDownloader($io, Factory::createConfig($io));
+            $http = VaultHttp::downloader(Factory::createConfig($io));
 
             try {
                 (new DeviceLogin($http, $io))->logout($connection);
