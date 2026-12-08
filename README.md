@@ -1,4 +1,4 @@
-# Composer Vault plugin
+﻿# Composer Vault plugin
 
 A Composer plugin that loads the credentials of a project from Composer Vault while a command runs. You do not need an auth.json, not locally, not on a server and not in a release folder that gets replaced on every deployment.
 
@@ -21,15 +21,35 @@ composer global require matsevh/composer-vault-plugin
 
 The plugin does nothing for a project that has no connection to a vault, so other projects on the machine are not affected.
 
-## Connecting a project
+## Logging in on your own machine
 
-Run this in the project folder. On a server with releases, run it in the folder above `releases/`, so every release finds the same token.
+Run this in the project folder:
 
 ```
 composer vault:login --project <slug> --url <vault url>
 ```
 
-The command asks for the token without showing it, checks it against the vault and writes `.composer-vault/vault.env` with restricted permissions. It also adds `/.composer-vault/` to the `.gitignore` of that folder. In a script, pass the token through the `COMPOSER_VAULT_TOKEN` variable. The command never takes the token as an argument, because arguments end up in the shell history and the process list.
+The command shows an address and a code and opens your browser. Check that the code matches the terminal and approve the login in the vault, where you are already signed in. You never paste a token. The command then writes `.composer-vault/vault.env` with restricted permissions and adds `/.composer-vault/` to the `.gitignore` of that folder.
+
+The session lasts a fixed number of days, 30 by default, and then you have to log in again. From 5 days before the end every command reminds you. When it has ended, the command stops and tells you to log in again. Without `--project` and `--url` the command reuses the values of the existing `vault.env`, so logging in again is `composer vault:login`.
+
+A session only returns the credentials that the vault marks as available on developer machines, and the vault refuses it from the production addresses of the project. You can log a session out in the vault at any time, or on the machine:
+
+```
+composer vault:logout
+```
+
+Use `--no-browser` to only print the address.
+
+## Connecting a server
+
+A server has no browser, so it uses a server token that an admin made in the vault. Run this in the project folder. On a server with releases, run it in the folder above `releases/`, so every release finds the same token.
+
+```
+composer vault:login --project <slug> --url <vault url> --manual
+```
+
+The command asks for the token without showing it, checks it against the vault and writes `.composer-vault/vault.env`. In a script, pass the token through the `COMPOSER_VAULT_TOKEN` variable instead, and leave out `--manual`. The command never takes the token as an argument, because arguments end up in the shell history and the process list.
 
 After this, run Composer as usual:
 
@@ -50,7 +70,7 @@ It stays silent when it finds no connection. When it finds one and the vault ref
 
 ## Commands that skip the vault
 
-These commands never contact a private repository, so the plugin does not call the vault for them: about, archive, cache clearing, config, diagnose, dump-autoload, exec, global, help, init, list, run-script, self-update, status, validate and vault:login. Set `COMPOSER_VAULT_SKIP` to any value to skip the vault for one run.
+These commands never contact a private repository, so the plugin does not call the vault for them: about, archive, cache clearing, config, diagnose, dump-autoload, exec, global, help, init, list, run-script, self-update, status, validate, vault:login and vault:logout. Set `COMPOSER_VAULT_SKIP` to any value to skip the vault for one run.
 
 ## Data sent
 

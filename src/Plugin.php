@@ -24,8 +24,11 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
     private const WITHOUT_CREDENTIALS = [
         'about', 'archive', 'cc', 'clear-cache', 'clearcache', 'config', 'diagnose', 'dump-autoload', 'dumpautoload',
         'du', 'exec', 'global', 'help', 'init', 'list', 'run', 'run-script', 'self-update', 'selfupdate', 'status',
-        'validate', 'vault:login',
+        'validate', 'vault:login', 'vault:logout',
     ];
+
+    /** From this many days before a login session ends, every command reminds the developer to log in again. */
+    private const REMIND_DAYS = 5;
 
     /**
      * Where the credentials of this run are kept in memory. Some commands, such as require, build a new Composer
@@ -86,6 +89,26 @@ final class Plugin implements Capable, EventSubscriberInterface, PluginInterface
 
         if ($connection === null) {
             return;
+        }
+
+        if ($connection->hasExpired()) {
+            throw new VaultException(sprintf(
+                'Your vault login for %s ended on %s. Log in again with: %s',
+                $connection->project,
+                $connection->expiresAt?->format('Y-m-d'),
+                $connection->loginCommand(),
+            ));
+        }
+
+        $daysLeft = $connection->daysLeft();
+
+        if ($daysLeft !== null && $daysLeft < self::REMIND_DAYS) {
+            $this->io->writeError(sprintf(
+                '<warning>Your vault login for %s ends in %d day(s). Log in again with: %s</warning>',
+                $connection->project,
+                max(0, $daysLeft),
+                $connection->loginCommand(),
+            ));
         }
 
         $credentials = (new VaultClient($this->composer->getLoop()->getHttpDownloader()))->fetchAuth($connection);
